@@ -12,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,25 +36,34 @@ jobs:
           fi
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
+      - name: Fix Java and Kotlin targets
+        run: |
+          FILE="${{ steps.locate.outputs.dir }}/app/build.gradle.kts"
+          if [ ! -f "$FILE" ]; then
+            echo "App build.gradle.kts not found"
+            exit 1
+          fi
+          cat >> "$FILE" <<'EOF'
+
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build APK with retries
+      - name: Build APK
         working-directory: ${{ steps.locate.outputs.dir }}
-        run: |
-          for attempt in 1 2 3 4; do
-            echo "Build attempt $attempt"
-            if gradle assembleDebug --no-daemon --max-workers=2; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 4 ]; then
-              sleep $((attempt * 30))
-            fi
-          done
-          echo "Build failed after 4 attempts"
-          exit 1
+        run: gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
