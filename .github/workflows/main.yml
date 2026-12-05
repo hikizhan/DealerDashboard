@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,11 +39,21 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-disabled: false
 
-      - name: Build APK
+      - name: Build APK with retries
         working-directory: ${{ steps.locate.outputs.dir }}
-        run: gradle assembleDebug --stacktrace --no-daemon
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Build attempt $attempt"
+            if gradle assembleDebug --no-daemon --max-workers=2; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          echo "Build failed after 4 attempts"
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
