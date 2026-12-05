@@ -36,10 +36,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: false
 
       - name: Build APK
         working-directory: ${{ steps.locate.outputs.dir }}
-        run: gradle assembleDebug
+        run: gradle assembleDebug --stacktrace --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
